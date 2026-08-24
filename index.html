@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0A1F2B">
+<title>Avistamentos no Mar</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --sea-deep:#081820;
+    --sea-panel:#0F2C38;
+    --sea-panel-2:#123544;
+    --sea-line:#1E5A67;
+    --sun:#F0A84A;
+    --sun-dim:#8a6428;
+    --foam:#F2F5F0;
+    --foam-dim:#9FB6BC;
+    --coral:#E2543A;
+    --seagrass:#6FA98A;
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", "Courier New", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--sea-deep);}
+  body{
+    font-family:var(--sans);
+    color:var(--foam);
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  #app{max-width:640px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+
+  /* ---- Top instrument bar ---- */
+  header.topbar{
+    background:var(--sea-panel);
+    border-bottom:1px solid var(--sea-line);
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  }
+  .brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .brand h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;margin:0;font-weight:700;color:var(--foam);}
+  .brand h1 span{color:var(--sun);}
+  #gps-dot{width:9px;height:9px;border-radius:50%;background:var(--coral);flex-shrink:0;transition:background .3s;}
+  #gps-dot.ok{background:var(--seagrass);}
+  #gps-dot.seeking{background:var(--sun);animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  .readout{
+    display:flex;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:12px;color:var(--foam-dim);
+    background:var(--sea-deep);border:1px solid var(--sea-line);
+    border-radius:8px;padding:8px 10px;
+  }
+  .readout .val{color:var(--sun);font-weight:600;}
+  .readout button{
+    margin-left:auto;background:none;border:1px solid var(--sea-line);color:var(--foam-dim);
+    border-radius:6px;padding:5px 9px;font-family:var(--sans);font-size:11px;
+  }
+
+  .session-row{display:flex;gap:8px;margin-top:10px;}
+  .session-field{flex:1;}
+  .session-field label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--foam-dim);margin-bottom:4px;}
+  .session-field input{
+    width:100%;background:var(--sea-deep);border:1px solid var(--sea-line);color:var(--foam);
+    border-radius:8px;padding:9px 10px;font-family:var(--mono);font-size:14px;
+  }
+  .session-field input:focus{outline:none;border-color:var(--sun);}
+
+  /* ---- Log list ---- */
+  main{flex:1;padding:12px 14px 100px;overflow-y:auto;}
+  .log-count{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--foam-dim);
+    margin:4px 2px 10px;
+  }
+  .log-count b{color:var(--foam);font-size:13px;letter-spacing:0;}
+
+  .empty{
+    text-align:center;color:var(--foam-dim);padding:60px 20px;font-size:14px;line-height:1.6;
+  }
+  .empty .big{font-size:34px;display:block;margin-bottom:10px;}
+
+  .entry{
+    background:var(--sea-panel);border:1px solid var(--sea-line);border-radius:10px;
+    padding:11px 12px;margin-bottom:8px;
+  }
+  .entry-top{display:flex;align-items:center;gap:10px;}
+  .entry-num{
+    font-family:var(--mono);font-weight:700;color:var(--sun);font-size:13px;
+    background:var(--sea-deep);border-radius:6px;padding:3px 7px;min-width:28px;text-align:center;
+  }
+  .entry-main{flex:1;min-width:0;}
+  .entry-species{font-weight:700;font-size:14.5px;color:var(--foam);}
+  .entry-sub{font-family:var(--mono);font-size:11.5px;color:var(--foam-dim);margin-top:2px;}
+  .entry-photo{font-size:16px;}
+  .entry-details{
+    display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;
+    margin-top:9px;padding-top:9px;border-top:1px dashed var(--sea-line);
+    font-size:12px;color:var(--foam-dim);
+  }
+  .entry-details div b{color:var(--foam);font-weight:600;}
+  .entry-actions{display:flex;gap:8px;margin-top:10px;}
+  .entry-actions button{
+    flex:1;padding:8px;border-radius:7px;border:1px solid var(--sea-line);background:var(--sea-deep);
+    color:var(--foam-dim);font-family:var(--sans);font-size:12px;font-weight:600;
+  }
+  .entry-actions button.del{color:var(--coral);border-color:#5a2a22;}
+
+  /* ---- FAB ---- */
+  .fab-wrap{
+    position:fixed;left:0;right:0;bottom:0;
+    display:flex;justify-content:center;
+    padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, var(--sea-deep) 55%, transparent);
+    pointer-events:none;
+  }
+  #fab{
+    pointer-events:auto;
+    width:100%;max-width:612px;
+    background:var(--sun);color:#241704;border:none;border-radius:12px;
+    padding:16px;font-size:16px;font-weight:800;letter-spacing:.03em;
+    box-shadow:0 6px 20px rgba(0,0,0,.4);
+  }
+  #fab:active{transform:scale(.98);}
+
+  .toolbar{display:flex;gap:8px;margin:2px 2px 4px;}
+  .toolbar button{
+    flex:1;background:none;border:1px solid var(--sea-line);color:var(--foam-dim);
+    border-radius:8px;padding:8px;font-size:11px;font-family:var(--sans);letter-spacing:.05em;text-transform:uppercase;
+  }
+
+  /* ---- Form sheet ---- */
+  #sheet{
+    position:fixed;inset:0;background:var(--sea-deep);z-index:50;
+    display:none;flex-direction:column;
+  }
+  #sheet.open{display:flex;}
+  .sheet-header{
+    display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+    background:var(--sea-panel);border-bottom:1px solid var(--sea-line);
+  }
+  .sheet-header h2{font-size:14px;letter-spacing:.1em;text-transform:uppercase;margin:0;flex:1;}
+  .sheet-header button{background:none;border:none;color:var(--foam-dim);font-size:22px;line-height:1;padding:4px 8px;}
+  .sheet-body{flex:1;overflow-y:auto;padding:14px 14px 110px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--foam-dim);margin-bottom:6px;}
+  .field .hint{font-size:10.5px;color:var(--foam-dim);opacity:.75;margin-top:4px;font-style:italic;text-transform:none;letter-spacing:0;}
+  .field input[type=text],.field input[type=number],.field textarea{
+    width:100%;background:var(--sea-panel);border:1px solid var(--sea-line);color:var(--foam);
+    border-radius:9px;padding:12px;font-size:15.5px;font-family:var(--sans);
+  }
+  .field input:focus,.field textarea:focus{outline:none;border-color:var(--sun);}
+  .field textarea{resize:vertical;min-height:52px;font-family:var(--sans);}
+  .row2{display:flex;gap:10px;}
+  .row2 .field{flex:1;}
+  .mono-input{font-family:var(--mono) !important;}
+
+  .gps-box{
+    background:var(--sea-panel);border:1px solid var(--sea-line);border-radius:9px;padding:10px 12px;
+  }
+  .gps-vals{display:flex;gap:10px;font-family:var(--mono);font-size:14px;}
+  .gps-vals span{color:var(--sun);}
+  .gps-box .btnrow{display:flex;gap:8px;margin-top:9px;}
+  .gps-box button{
+    flex:1;background:var(--sea-deep);border:1px solid var(--sea-line);color:var(--foam);
+    border-radius:7px;padding:8px;font-size:12px;font-weight:600;
+  }
+
+  .segmented{display:flex;gap:8px;}
+  .segmented button{
+    flex:1;padding:12px;border-radius:9px;border:1px solid var(--sea-line);background:var(--sea-panel);
+    color:var(--foam-dim);font-weight:700;font-size:14px;
+  }
+  .segmented button.active{background:var(--sun);color:#241704;border-color:var(--sun);}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{
+    padding:9px 12px;border-radius:20px;border:1px solid var(--sea-line);background:var(--sea-panel);
+    color:var(--foam-dim);font-size:12.5px;
+  }
+  .chip.active{background:var(--seagrass);border-color:var(--seagrass);color:#0b1f16;font-weight:700;}
+
+  .sheet-footer{
+    position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;
+    padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, var(--sea-deep) 60%, transparent);
+  }
+  #save-btn{
+    width:100%;background:var(--seagrass);color:#0b1f16;border:none;border-radius:12px;
+    padding:16px;font-size:16px;font-weight:800;
+  }
+  #save-btn:disabled{background:var(--sea-line);color:var(--foam-dim);}
+
+  .angle-wheel{
+    display:flex;align-items:center;gap:10px;
+  }
+  .angle-visual{
+    width:60px;height:60px;border-radius:50%;border:2px solid var(--sea-line);position:relative;flex-shrink:0;background:var(--sea-panel);
+  }
+  .angle-visual::before{content:"▲";position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--foam-dim);}
+  #angle-needle{
+    position:absolute;left:50%;top:50%;width:2px;height:24px;background:var(--sun);
+    transform-origin:center bottom;transform:translate(-50%,-100%) rotate(0deg);border-radius:2px;
+  }
+
+  ::-webkit-scrollbar{width:0;height:0;}
+
+  .subhead{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--sun);margin:20px 0 10px;padding-top:4px;border-top:1px solid var(--sea-line);}
+  .subhead:first-child{margin-top:0;border-top:none;padding-top:0;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Log<span>·</span>Avistamentos</h1>
+      <div id="gps-dot"></div>
+    </div>
+    <div class="readout">
+      <span>POS</span>
+      <span class="val" id="readout-lat">--.------</span>
+      <span class="val" id="readout-lon">--.------</span>
+      <button id="gps-retry">atualizar</button>
+    </div>
+    <div class="session-row">
+      <div class="session-field">
+        <label>Código da saída</label>
+        <input type="text" id="saida-codigo" placeholder="ex: 2026-08-20-A" autocomplete="off">
+      </div>
+      <div class="session-field">
+        <label>Data</label>
+        <input type="date" id="saida-data">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <button id="btn-export-csv">Exportar CSV</button>
+      <button id="btn-export-json">Cópia segurança</button>
+      <button id="btn-import-json">Importar</button>
+    </div>
+    <input type="file" id="file-import" accept="application/json" style="display:none">
+
+    <div class="log-count"><span>Registos desta saída</span><b id="count-badge">0</b></div>
+    <div id="log-list"></div>
+  </main>
+
+  <div class="fab-wrap"><button id="fab">+ Registar avistamento</button></div>
+
+  <!-- FORM SHEET -->
+  <div id="sheet">
+    <div class="sheet-header">
+      <h2 id="sheet-title">Novo registo</h2>
+      <button id="sheet-close">&times;</button>
+    </div>
+    <div class="sheet-body">
+
+      <div class="subhead">Transecto e hora</div>
+      <div class="row2">
+        <div class="field">
+          <label>ID do transecto</label>
+          <input type="text" id="f-transecto" class="mono-input" inputmode="text" placeholder="ex: T3">
+        </div>
+        <div class="field">
+          <label>Hora (HH:MM:SS)</label>
+          <input type="text" id="f-hora" class="mono-input" placeholder="14:32:05" inputmode="numeric">
+        </div>
+      </div>
+
+      <div class="subhead">Posição</div>
+      <div class="gps-box">
+        <div class="gps-vals">
+          <span id="f-lat-display">--.------</span>
+          <span id="f-lon-display">--.------</span>
+        </div>
+        <div class="btnrow">
+          <button type="button" id="f-gps-capture">📍 Capturar posição atual</button>
+        </div>
+        <div class="row2" style="margin-top:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <label>Latitude (º decimais)</label>
+            <input type="text" id="f-lat" class="mono-input" inputmode="decimal" placeholder="37.741200">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Longitude (º decimais)</label>
+            <input type="text" id="f-lon" class="mono-input" inputmode="decimal" placeholder="-25.667800">
+          </div>
+        </div>
+      </div>
+
+      <div class="subhead">Geometria do avistamento</div>
+      <div class="row2">
+        <div class="field">
+          <label>Ângulo ao barco (0°=proa)</label>
+          <div class="angle-wheel">
+            <div class="angle-visual"><div id="angle-needle"></div></div>
+            <input type="number" id="f-angulo" min="0" max="360" placeholder="0–360" inputmode="numeric">
+          </div>
+        </div>
+        <div class="field">
+          <label>Distância estimada (m)</label>
+          <input type="number" id="f-distancia" min="0" placeholder="metros" inputmode="numeric">
+        </div>
+      </div>
+
+      <div class="subhead">Espécie / objeto</div>
+      <div class="field">
+        <label>Espécie / tipo (código)</label>
+        <input type="text" id="f-especie" placeholder="ex: TTR, DDE, PLAST...">
+      </div>
+      <div class="field">
+        <label>Nº indivíduos / tamanho</label>
+        <div class="row2">
+          <div class="field" style="margin-bottom:0;">
+            <label>Min</label>
+            <input type="number" id="f-n-min" class="mono-input" min="0" inputmode="numeric" placeholder="0">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Best</label>
+            <input type="number" id="f-n-best" class="mono-input" min="0" inputmode="numeric" placeholder="0">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Máx</label>
+            <input type="number" id="f-n-max" class="mono-input" min="0" inputmode="numeric" placeholder="0">
+          </div>
+        </div>
+        <div class="field" style="margin-top:10px;margin-bottom:0;">
+          <label>Tamanho</label>
+          <input type="text" id="f-tamanho" placeholder="ex: tamanho da tartaruga / do lixo">
+        </div>
+        <div class="hint">Nº de cetáceos: melhor estimativa (Best) e intervalo (Min–Máx); Tamanho para tartaruga ou lixo</div>
+      </div>
+      <div class="field">
+        <label>Reação / aglomerado</label>
+        <textarea id="f-reacao" placeholder="Reação à embarcação (cetáceo/tartaruga) ou aglomerado (lixo)"></textarea>
+      </div>
+      <div class="field">
+        <label>Comportamento</label>
+        <textarea id="f-comportamento" placeholder="Comportamento do animal / se houve recolha do lixo"></textarea>
+      </div>
+
+      <div class="subhead">Associações</div>
+      <div class="field">
+        <div class="chips" id="assoc-chips">
+          <button type="button" class="chip" data-v="0">0 · Nada</button>
+          <button type="button" class="chip" data-v="1">1 · Aves marinhas</button>
+          <button type="button" class="chip" data-v="2">2 · Peixes</button>
+          <button type="button" class="chip" data-v="3">3 · Outros cetáceos</button>
+          <button type="button" class="chip" data-v="4">4 · Tartarugas</button>
+          <button type="button" class="chip" data-v="5">5 · Lixo</button>
+          <button type="button" class="chip" data-v="6">6 · Não identificado</button>
+        </div>
+      </div>
+
+      <div class="subhead">Registo fotográfico</div>
+      <div class="field">
+        <div class="segmented" id="fotos-segmented">
+          <button type="button" data-v="Sim">Sim</button>
+          <button type="button" data-v="Não">Não</button>
+        </div>
+      </div>
+
+    </div>
+    <div class="sheet-footer">
+      <button id="save-btn">Guardar registo</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const STORAGE_KEY = "avistamentos_registos_v1";
+  const SESSION_KEY = "avistamentos_sessao_v1";
+
+  let registos = [];
+  let editingId = null;
+  let lastFix = null; // {lat, lon, accuracy}
+  let assocSelected = new Set();
+  let fotosValue = null;
+
+  // ---------- persistence ----------
+  function load(){
+    try{ registos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch(e){ registos = []; }
+    try{
+      const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+      if(s){
+        document.getElementById("saida-codigo").value = s.codigo || "";
+        document.getElementById("saida-data").value = s.data || "";
+      }
+    }catch(e){}
+    if(!document.getElementById("saida-data").value){
+      document.getElementById("saida-data").value = new Date().toISOString().slice(0,10);
+    }
+  }
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(registos)); }
+  function persistSession(){
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      codigo: document.getElementById("saida-codigo").value,
+      data: document.getElementById("saida-data").value
+    }));
+  }
+  document.getElementById("saida-codigo").addEventListener("input", ()=>{persistSession(); render();});
+  document.getElementById("saida-data").addEventListener("change", ()=>{persistSession(); render();});
+
+  // ---------- GPS ----------
+  const dot = document.getElementById("gps-dot");
+  const roLat = document.getElementById("readout-lat");
+  const roLon = document.getElementById("readout-lon");
+
+  function watchGPS(){
+    if(!navigator.geolocation){ dot.className=""; return; }
+    dot.className = "seeking";
+    navigator.geolocation.watchPosition(pos=>{
+      lastFix = {lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy};
+      dot.className = "ok";
+      roLat.textContent = lastFix.lat.toFixed(6);
+      roLon.textContent = lastFix.lon.toFixed(6);
+    }, err=>{
+      dot.className = "";
+    }, {enableHighAccuracy:true, maximumAge:5000, timeout:15000});
+  }
+  document.getElementById("gps-retry").addEventListener("click", watchGPS);
+  watchGPS();
+
+  document.getElementById("f-gps-capture").addEventListener("click", ()=>{
+    if(lastFix){
+      document.getElementById("f-lat").value = lastFix.lat.toFixed(6);
+      document.getElementById("f-lon").value = lastFix.lon.toFixed(6);
+      document.getElementById("f-lat-display").textContent = lastFix.lat.toFixed(6);
+      document.getElementById("f-lon-display").textContent = lastFix.lon.toFixed(6);
+    } else {
+      alert("Ainda sem posição GPS válida. Aguarde sinal ou introduza manualmente.");
+    }
+  });
+  ["f-lat","f-lon"].forEach(id=>{
+    document.getElementById(id).addEventListener("input", e=>{
+      const disp = document.getElementById(id+"-display");
+      disp.textContent = e.target.value || "--.------";
+    });
+  });
+
+  // ---------- angle needle visual ----------
+  const angleInput = document.getElementById("f-angulo");
+  const needle = document.getElementById("angle-needle");
+  angleInput.addEventListener("input", ()=>{
+    let v = parseFloat(angleInput.value);
+    if(isNaN(v)) v = 0;
+    needle.style.transform = "translate(-50%,-100%) rotate("+v+"deg)";
+  });
+
+  // ---------- associations chips ----------
+  document.querySelectorAll("#assoc-chips .chip").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const v = btn.dataset.v;
+      if(v === "0"){
+        assocSelected.clear();
+        assocSelected.add("0");
+        document.querySelectorAll("#assoc-chips .chip").forEach(b=>b.classList.toggle("active", b.dataset.v==="0"));
+        return;
+      }
+      assocSelected.delete("0");
+      document.querySelector('#assoc-chips .chip[data-v="0"]').classList.remove("active");
+      if(assocSelected.has(v)){ assocSelected.delete(v); btn.classList.remove("active"); }
+      else { assocSelected.add(v); btn.classList.add("active"); }
+    });
+  });
+
+  // ---------- fotos segmented ----------
+  document.querySelectorAll("#fotos-segmented button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      fotosValue = btn.dataset.v;
+      document.querySelectorAll("#fotos-segmented button").forEach(b=>b.classList.toggle("active", b===btn));
+    });
+  });
+
+  // ---------- sheet open/close ----------
+  const sheet = document.getElementById("sheet");
+  function pad(n){ return n.toString().padStart(2,"0"); }
+  function nowHMS(){
+    const d = new Date();
+    return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  }
+
+  function resetForm(){
+    editingId = null;
+    document.getElementById("sheet-title").textContent = "Novo registo";
+    document.getElementById("f-transecto").value = "";
+    document.getElementById("f-hora").value = nowHMS();
+    document.getElementById("f-lat").value = lastFix ? lastFix.lat.toFixed(6) : "";
+    document.getElementById("f-lon").value = lastFix ? lastFix.lon.toFixed(6) : "";
+    document.getElementById("f-lat-display").textContent = lastFix ? lastFix.lat.toFixed(6) : "--.------";
+    document.getElementById("f-lon-display").textContent = lastFix ? lastFix.lon.toFixed(6) : "--.------";
+    document.getElementById("f-angulo").value = "";
+    needle.style.transform = "translate(-50%,-100%) rotate(0deg)";
+    document.getElementById("f-distancia").value = "";
+    document.getElementById("f-especie").value = "";
+    document.getElementById("f-n-min").value = "";
+    document.getElementById("f-n-best").value = "";
+    document.getElementById("f-n-max").value = "";
+    document.getElementById("f-tamanho").value = "";
+    document.getElementById("f-reacao").value = "";
+    document.getElementById("f-comportamento").value = "";
+    assocSelected = new Set();
+    document.querySelectorAll("#assoc-chips .chip").forEach(b=>b.classList.remove("active"));
+    fotosValue = null;
+    document.querySelectorAll("#fotos-segmented button").forEach(b=>b.classList.remove("active"));
+  }
+
+  document.getElementById("fab").addEventListener("click", ()=>{
+    resetForm();
+    sheet.classList.add("open");
+  });
+  document.getElementById("sheet-close").addEventListener("click", ()=> sheet.classList.remove("open"));
+
+  document.getElementById("save-btn").addEventListener("click", ()=>{
+    const transecto = document.getElementById("f-transecto").value.trim();
+    const especie = document.getElementById("f-especie").value.trim();
+    if(!transecto){ alert("Indique o ID do transecto."); return; }
+    if(!especie){ alert("Indique a espécie / tipo."); return; }
+
+    const rec = {
+      id: editingId || (Date.now()+"-"+Math.random().toString(36).slice(2,7)),
+      codigo_saida: document.getElementById("saida-codigo").value.trim(),
+      data: document.getElementById("saida-data").value,
+      transecto: transecto,
+      hora: document.getElementById("f-hora").value.trim(),
+      lat: document.getElementById("f-lat").value.trim(),
+      lon: document.getElementById("f-lon").value.trim(),
+      angulo: document.getElementById("f-angulo").value.trim(),
+      distancia: document.getElementById("f-distancia").value.trim(),
+      especie: especie,
+      n_min: document.getElementById("f-n-min").value.trim(),
+      n_best: document.getElementById("f-n-best").value.trim(),
+      n_max: document.getElementById("f-n-max").value.trim(),
+      tamanho: document.getElementById("f-tamanho").value.trim(),
+      reacao: document.getElementById("f-reacao").value.trim(),
+      comportamento: document.getElementById("f-comportamento").value.trim(),
+      associacoes: Array.from(assocSelected).sort().join(","),
+      fotos: fotosValue || "",
+      criado_em: new Date().toISOString()
+    };
+
+    if(editingId){
+      const idx = registos.findIndex(r=>r.id===editingId);
+      if(idx>-1) registos[idx] = rec;
+    } else {
+      registos.push(rec);
+    }
+    persist();
+    sheet.classList.remove("open");
+    render();
+  });
+
+  function editEntry(id){
+    const r = registos.find(x=>x.id===id);
+    if(!r) return;
+    editingId = id;
+    document.getElementById("sheet-title").textContent = "Editar registo";
+    document.getElementById("f-transecto").value = r.transecto;
+    document.getElementById("f-hora").value = r.hora;
+    document.getElementById("f-lat").value = r.lat;
+    document.getElementById("f-lon").value = r.lon;
+    document.getElementById("f-lat-display").textContent = r.lat || "--.------";
+    document.getElementById("f-lon-display").textContent = r.lon || "--.------";
+    document.getElementById("f-angulo").value = r.angulo;
+    let v = parseFloat(r.angulo); if(isNaN(v)) v=0;
+    needle.style.transform = "translate(-50%,-100%) rotate("+v+"deg)";
+    document.getElementById("f-distancia").value = r.distancia;
+    document.getElementById("f-especie").value = r.especie;
+    document.getElementById("f-n-min").value = r.n_min || "";
+    document.getElementById("f-n-best").value = r.n_best || "";
+    document.getElementById("f-n-max").value = r.n_max || "";
+    document.getElementById("f-tamanho").value = r.tamanho;
+    document.getElementById("f-reacao").value = r.reacao;
+    document.getElementById("f-comportamento").value = r.comportamento;
+    assocSelected = new Set((r.associacoes||"").split(",").filter(Boolean));
+    document.querySelectorAll("#assoc-chips .chip").forEach(b=>b.classList.toggle("active", assocSelected.has(b.dataset.v)));
+    fotosValue = r.fotos || null;
+    document.querySelectorAll("#fotos-segmented button").forEach(b=>b.classList.toggle("active", b.dataset.v===fotosValue));
+    sheet.classList.add("open");
+  }
+
+  function deleteEntry(id){
+    if(!confirm("Eliminar este registo?")) return;
+    registos = registos.filter(r=>r.id!==id);
+    persist();
+    render();
+  }
+
+  const ASSOC_LABELS = {"0":"Nada","1":"Aves","2":"Peixes","3":"Outros cetáceos","4":"Tartarugas","5":"Lixo","6":"Não id."};
+
+  function render(){
+    const codigo = document.getElementById("saida-codigo").value.trim();
+    const data = document.getElementById("saida-data").value;
+    const list = document.getElementById("log-list");
+    const filtered = registos.filter(r => r.codigo_saida===codigo && r.data===data)
+                              .sort((a,b)=> a.criado_em < b.criado_em ? -1 : 1);
+    document.getElementById("count-badge").textContent = filtered.length;
+
+    if(filtered.length === 0){
+      list.innerHTML = '<div class="empty"><span class="big">🌊</span>Sem registos para esta saída ainda.<br>Toque em "Registar avistamento" para começar.</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map((r, i)=>{
+      const assocStr = (r.associacoes||"").split(",").filter(Boolean).map(v=>ASSOC_LABELS[v]).join(", ") || "—";
+      return `
+      <div class="entry">
+        <div class="entry-top">
+          <div class="entry-num">#${i+1}</div>
+          <div class="entry-main">
+            <div class="entry-species">${escapeHtml(r.especie)} <span style="color:var(--foam-dim);font-weight:400;">· T${escapeHtml(r.transecto)}</span></div>
+            <div class="entry-sub">${escapeHtml(r.hora)} · ${escapeHtml(r.lat)}, ${escapeHtml(r.lon)}</div>
+          </div>
+          <div class="entry-photo">${r.fotos==="Sim" ? "📷" : ""}</div>
+        </div>
+        <div class="entry-details">
+          <div>Ângulo <b>${escapeHtml(r.angulo)||"—"}°</b></div>
+          <div>Distância <b>${escapeHtml(r.distancia)||"—"} m</b></div>
+          <div>Nº (Min/Best/Máx) <b>${escapeHtml(r.n_min)||"—"}/${escapeHtml(r.n_best)||"—"}/${escapeHtml(r.n_max)||"—"}</b></div>
+          <div>Tamanho <b>${escapeHtml(r.tamanho)||"—"}</b></div>
+          <div>Fotos <b>${escapeHtml(r.fotos)||"—"}</b></div>
+          <div style="grid-column:1/-1;">Reação/Aglomerado <b>${escapeHtml(r.reacao)||"—"}</b></div>
+          <div style="grid-column:1/-1;">Comportamento <b>${escapeHtml(r.comportamento)||"—"}</b></div>
+          <div style="grid-column:1/-1;">Associações <b>${escapeHtml(assocStr)}</b></div>
+        </div>
+        <div class="entry-actions">
+          <button data-edit="${r.id}">Editar</button>
+          <button data-del="${r.id}" class="del">Eliminar</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    list.querySelectorAll("[data-edit]").forEach(b=> b.addEventListener("click", ()=>editEntry(b.dataset.edit)));
+    list.querySelectorAll("[data-del]").forEach(b=> b.addEventListener("click", ()=>deleteEntry(b.dataset.del)));
+  }
+
+  function escapeHtml(s){
+    return (s===undefined||s===null?"":String(s)).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  // ---------- export / import ----------
+  function toCSV(rows){
+    const headers = ["codigo_saida","data","transecto","hora","lat","lon","angulo","distancia","especie","n_min","n_best","n_max","tamanho","reacao","comportamento","associacoes","fotos","criado_em"];
+    const escape = v => {
+      v = (v===undefined||v===null) ? "" : String(v);
+      if(/[;"\n]/.test(v)) v = '"'+v.replace(/"/g,'""')+'"';
+      return v;
+    };
+    const lines = [headers.join(";")];
+    rows.forEach(r=> lines.push(headers.map(h=>escape(r[h])).join(";")));
+    return lines.join("\r\n");
+  }
+
+  function download(filename, content, mime){
+    const blob = new Blob([content], {type: mime});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  }
+
+  document.getElementById("btn-export-csv").addEventListener("click", ()=>{
+    if(registos.length===0){ alert("Ainda não há registos para exportar."); return; }
+    const csv = "\uFEFF" + toCSV(registos);
+    download("avistamentos_"+new Date().toISOString().slice(0,10)+".csv", csv, "text/csv;charset=utf-8");
+  });
+
+  document.getElementById("btn-export-json").addEventListener("click", ()=>{
+    download("avistamentos_backup_"+new Date().toISOString().slice(0,10)+".json", JSON.stringify(registos, null, 2), "application/json");
+  });
+
+  document.getElementById("btn-import-json").addEventListener("click", ()=>{
+    document.getElementById("file-import").click();
+  });
+  document.getElementById("file-import").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const imported = JSON.parse(reader.result);
+        if(!Array.isArray(imported)) throw new Error("formato inválido");
+        const existingIds = new Set(registos.map(r=>r.id));
+        let added = 0;
+        imported.forEach(r=>{ if(r && r.id && !existingIds.has(r.id)){ registos.push(r); added++; } });
+        persist();
+        render();
+        alert(added+" registo(s) importado(s).");
+      }catch(err){
+        alert("Não foi possível importar este ficheiro.");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  // ---------- service worker ----------
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", ()=>{
+      navigator.serviceWorker.register("sw.js").catch(()=>{});
+    });
+  }
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
